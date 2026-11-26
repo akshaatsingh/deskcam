@@ -1,0 +1,1194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>DeskCam</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --card: #1c1c1e;
+      --card-alt: #2c2c2e;
+      --glass: rgba(24, 24, 28, 0.72);
+      --border: rgba(255, 255, 255, 0.14);
+      --text: #f5f5f7;
+      --muted: #8e8e93;
+      --accent: #0a84ff;
+      --accent-soft: rgba(10, 132, 255, 0.22);
+      --success: #30d158;
+      --success-soft: rgba(48, 209, 88, 0.18);
+      --success-text: #75f096;
+      --warning: #ff9f0a;
+      --warning-soft: rgba(255, 159, 10, 0.2);
+      --warning-text: #ffd075;
+      --danger: #ff453a;
+      --danger-soft: rgba(255, 69, 58, 0.2);
+      --danger-text: #ff9a94;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      overscroll-behavior: none;
+      overflow: hidden;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 600px;
+      height: 100dvh;
+      margin: 0 auto;
+      padding: max(10px, env(safe-area-inset-top)) 12px max(14px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 2px 4px;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.1;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid rgba(255, 159, 10, 0.42);
+      background: var(--warning-soft);
+      color: var(--warning-text);
+      white-space: nowrap;
+    }
+
+    .pill .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--warning);
+      flex-shrink: 0;
+    }
+
+    .pill.connected {
+      background: var(--success-soft);
+      border-color: rgba(48, 209, 88, 0.42);
+      color: var(--success-text);
+    }
+
+    .pill.connected .dot {
+      background: var(--success);
+      box-shadow: 0 0 0 3px rgba(48, 209, 88, 0.25);
+    }
+
+    .pill.error {
+      background: var(--danger-soft);
+      border-color: rgba(255, 69, 58, 0.42);
+      color: var(--danger-text);
+    }
+
+    .pill.error .dot {
+      background: var(--danger);
+    }
+
+    .main-stage {
+      flex: 1;
+      min-height: 0;
+      min-width: 0;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Full-height native-Camera-sized viewfinder */
+    .video-card {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      background: #08080a;
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 22px 48px rgba(0, 0, 0, 0.65);
+    }
+
+    .video-card.live {
+      border-color: rgba(48, 209, 88, 0.45);
+    }
+
+    video#preview {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      background: #08080a;
+    }
+
+    video#preview.actual-fit {
+      object-fit: contain;
+    }
+
+    video#preview.mirrored {
+      transform: scaleX(-1);
+    }
+
+    .video-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 28px;
+      gap: 12px;
+      background: radial-gradient(circle at 50% 35%, #1d2028 0%, #09090c 78%);
+    }
+
+    .video-placeholder.hidden {
+      display: none;
+    }
+
+    .placeholder-ring {
+      width: 68px;
+      height: 68px;
+      border-radius: 22px;
+      background: rgba(10, 132, 255, 0.16);
+      border: 1px solid rgba(10, 132, 255, 0.38);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #64b5ff;
+    }
+
+    .placeholder-title {
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+    }
+
+    .placeholder-sub {
+      font-size: 14px;
+      color: #a1a1a6;
+      max-width: 260px;
+      line-height: 1.45;
+    }
+
+    /* Floating glass HUD inside viewfinder */
+    .hud-top {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .hud-top > * {
+      pointer-events: auto;
+    }
+
+    .stream-badge {
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 12px;
+      font-weight: 600;
+      color: #f5f5f7;
+      display: none;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .stream-badge.visible {
+      display: inline-flex;
+    }
+
+    .stream-badge::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--success);
+      box-shadow: 0 0 0 4px rgba(48, 209, 88, 0.25);
+    }
+
+    .hud-chip {
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #f5f5f7;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .hud-chip.visible {
+      display: inline-flex;
+    }
+
+    .hud-bottom {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .hud-bottom > * {
+      pointer-events: auto;
+    }
+
+    .lens-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 13px;
+      border-radius: 999px;
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #f5f5f7;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .lens-pill:active,
+    .hud-chip:active {
+      transform: scale(0.95);
+    }
+
+    .notice {
+      display: none;
+      padding: 10px 14px;
+      border-radius: 14px;
+      font-size: 12px;
+      line-height: 1.4;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      flex-shrink: 0;
+    }
+
+    .notice.visible {
+      display: block;
+    }
+
+    .notice.error {
+      background: var(--danger-soft);
+      border-color: rgba(255, 69, 58, 0.42);
+      color: var(--danger-text);
+    }
+
+    .notice.info {
+      background: var(--warning-soft);
+      border-color: rgba(255, 159, 10, 0.42);
+      color: var(--warning-text);
+    }
+
+    /* Compact Apple Camera Dock */
+    .dock {
+      flex-shrink: 0;
+      width: 100%;
+      min-width: 0;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .dock-row {
+      display: grid;
+      grid-template-columns: 56px minmax(0, 1fr) 56px;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .mini-btn {
+      height: 50px;
+      min-width: 0;
+      padding: 0 6px;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: var(--card-alt);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 600;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .mini-btn:active {
+      transform: scale(0.96);
+    }
+
+    .mini-btn.active-amber {
+      background: rgba(255, 159, 10, 0.22);
+      border-color: rgba(255, 159, 10, 0.55);
+      color: #ffd075;
+    }
+
+    .mini-btn.active-green {
+      background: rgba(48, 209, 88, 0.2);
+      border-color: rgba(48, 209, 88, 0.55);
+      color: #75f096;
+    }
+
+    .mini-btn.disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .primary-btn {
+      width: 100%;
+      min-width: 0;
+      height: 52px;
+      border: none;
+      border-radius: 999px;
+      padding: 0 14px;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: #ffffff;
+      background: linear-gradient(180deg, #1b8eff 0%, #0a84ff 100%);
+      box-shadow: 0 8px 22px rgba(10, 132, 255, 0.36);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      white-space: nowrap;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+
+    .primary-btn:active {
+      transform: scale(0.96);
+    }
+
+    .primary-btn.stop {
+      background: linear-gradient(180deg, #ff564c 0%, #ff453a 100%);
+      box-shadow: 0 8px 22px rgba(255, 69, 58, 0.35);
+    }
+
+    .primary-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .dock-hint {
+      text-align: center;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* Landscape mode: wide viewfinder left + slim dock right */
+    @media (orientation: landscape) and (max-height: 560px) {
+      .app {
+        max-width: 100%;
+        padding: 8px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+        gap: 8px;
+      }
+      .main-stage {
+        flex-direction: row;
+        align-items: stretch;
+      }
+      .dock {
+        width: 196px;
+        justify-content: center;
+      }
+      .dock-row {
+        grid-template-columns: 1fr;
+      }
+      .primary-btn {
+        width: 100%;
+        min-width: 0;
+      }
+      .dock-hint {
+        display: none;
+      }
+    }
+
+    /* Full-screen dim overlay for Save Phone Battery mode */
+    .battery-dim {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.94);
+      z-index: 999;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 28px;
+      gap: 12px;
+    }
+
+    .battery-dim.visible {
+      display: flex;
+    }
+
+    .battery-dim-badge {
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(48, 209, 88, 0.18);
+      border: 1px solid rgba(48, 209, 88, 0.45);
+      color: #75f096;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .battery-dim-text {
+      color: #a1a1a6;
+      font-size: 14px;
+      max-width: 260px;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div>
+        <div class="brand-title">DeskCam</div>
+        <div class="brand-sub">Wireless Camera</div>
+      </div>
+      <div id="statusPill" class="pill">
+        <span class="dot"></span>
+        <span id="statusText">Connecting...</span>
+      </div>
+    </div>
+
+    <div class="main-stage">
+      <div id="videoCard" class="video-card">
+        <video id="preview" autoplay playsinline muted class="mirrored"></video>
+
+        <div id="placeholder" class="video-placeholder">
+          <div class="placeholder-ring">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M23 7l-7 5 7 5V7z"></path>
+              <rect x="1" y="5" width="15" height="14" rx="3" ry="3"></rect>
+            </svg>
+          </div>
+          <div class="placeholder-title">Camera Ready</div>
+          <div class="placeholder-sub">Tap <strong>Start Camera</strong> below to stream live video to your PC.</div>
+        </div>
+
+        <div class="hud-top">
+          <div id="streamBadge" class="stream-badge">Live</div>
+          <button id="fitToggleBtn" class="hud-chip" type="button">Full Screen</button>
+        </div>
+
+        <div class="hud-bottom">
+          <div id="resBadge" class="hud-chip" style="pointer-events:none;"></div>
+          <button id="flipCamBtn" class="lens-pill" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 1l4 4-4 4"></path>
+              <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+              <path d="M7 23l-4-4 4-4"></path>
+              <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+            </svg>
+            <span id="flipCamState">Front</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="noticeBox" class="notice"></div>
+
+      <div class="dock">
+        <div class="dock-row">
+          <button id="torchBtn" class="mini-btn" type="button">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+            </svg>
+            <span id="torchState">Flash</span>
+          </button>
+
+          <button id="startBtn" class="primary-btn" type="button">
+            <span id="startBtnIcon">▶</span>
+            <span id="startBtnText">Start Camera</span>
+          </button>
+
+          <button id="batteryBtn" class="mini-btn" type="button">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="7" width="16" height="10" rx="2" ry="2"></rect>
+              <line x1="22" y1="11" x2="22" y2="13"></line>
+            </svg>
+            <span id="batteryState">Eco</span>
+          </button>
+        </div>
+        <div class="dock-hint">Rotate phone sideways for widescreen video • Keep screen open</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="batteryDim" class="battery-dim" role="button" tabindex="0">
+    <div class="battery-dim-badge">🔋 Battery Saver Active • Camera Live</div>
+    <div class="battery-dim-text">
+      Screen dimmed to save battery.<br />Tap anywhere to brighten controls briefly.
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const params = new URLSearchParams(window.location.search);
+      const token = params.get("token") || "";
+
+      const statusPill = document.getElementById("statusPill");
+      const statusText = document.getElementById("statusText");
+      const videoCard = document.getElementById("videoCard");
+      const previewEl = document.getElementById("preview");
+      const placeholderEl = document.getElementById("placeholder");
+      const streamBadge = document.getElementById("streamBadge");
+      const fitToggleBtn = document.getElementById("fitToggleBtn");
+      const resBadge = document.getElementById("resBadge");
+      const noticeBox = document.getElementById("noticeBox");
+
+      const startBtn = document.getElementById("startBtn");
+      const startBtnIcon = document.getElementById("startBtnIcon");
+      const startBtnText = document.getElementById("startBtnText");
+
+      const flipCamBtn = document.getElementById("flipCamBtn");
+      const flipCamState = document.getElementById("flipCamState");
+      const torchBtn = document.getElementById("torchBtn");
+      const torchState = document.getElementById("torchState");
+      const batteryBtn = document.getElementById("batteryBtn");
+      const batteryState = document.getElementById("batteryState");
+      const batteryDim = document.getElementById("batteryDim");
+
+      let controlWs = null;
+      let videoWs = null;
+      let pc = null;
+      let localStream = null;
+      let wsFrameTimer = null;
+      let wakeLock = null;
+      let dimRestoreTimer = null;
+
+      let isStreaming = false;
+      let sessionInvalid = false;
+      let facingMode = "user";
+      let torchEnabled = false;
+      let torchSupported = false;
+      let batterySaver = false;
+      let actualFit = false;
+      let activeTransport = "";
+
+      const hiddenCanvas = document.createElement("canvas");
+      const hiddenCtx = hiddenCanvas.getContext("2d", { alpha: false });
+
+      function setStatus(mode, text) {
+        statusPill.className = "pill" + (mode ? " " + mode : "");
+        statusText.textContent = text;
+      }
+
+      function showNotice(text, kind = "info") {
+        if (!text) {
+          noticeBox.className = "notice";
+          noticeBox.textContent = "";
+          return;
+        }
+        noticeBox.className = `notice visible ${kind}`;
+        noticeBox.textContent = text;
+      }
+
+      function updateControlUI() {
+        const isFront = facingMode === "user";
+        flipCamState.textContent = isFront ? "Front" : "Back";
+        previewEl.classList.toggle("mirrored", isFront);
+        previewEl.classList.toggle("actual-fit", actualFit);
+        videoCard.classList.toggle("live", isStreaming);
+
+        fitToggleBtn.classList.toggle("visible", isStreaming);
+        fitToggleBtn.textContent = actualFit ? "Actual Frame" : "Full Screen";
+
+        torchBtn.classList.toggle("active-amber", torchEnabled);
+        torchBtn.classList.toggle("disabled", isStreaming && !torchSupported);
+        torchState.textContent = torchEnabled ? "Flash On" : "Flash";
+
+        batteryBtn.classList.toggle("active-green", batterySaver);
+        batteryState.textContent = batterySaver ? "Eco On" : "Eco";
+
+        if (isStreaming) {
+          startBtn.classList.add("stop");
+          startBtnIcon.textContent = "■";
+          startBtnText.textContent = "Stop";
+        } else {
+          startBtn.classList.remove("stop");
+          startBtnIcon.textContent = "▶";
+          startBtnText.textContent = "Start Camera";
+          resBadge.classList.remove("visible");
+        }
+      }
+
+      previewEl.addEventListener("loadedmetadata", () => {
+        if (previewEl.videoWidth && previewEl.videoHeight && isStreaming) {
+          resBadge.textContent = `${previewEl.videoWidth}×${previewEl.videoHeight}`;
+          resBadge.classList.add("visible");
+        }
+      });
+
+      function connectControlSocket() {
+        if (sessionInvalid) return;
+        const proto = location.protocol === "https:" ? "wss:" : "ws:";
+        const url = `${proto}//${location.host}/ws/control?token=${encodeURIComponent(token)}`;
+        controlWs = new WebSocket(url);
+
+        controlWs.onopen = () => {
+          setStatus("connected", isStreaming ? "Connected • Live" : "Connected to PC");
+          sendControl({ type: "hello", facingMode, batterySaver });
+        };
+
+        controlWs.onclose = (ev) => {
+          if (ev.code === 4001 || ev.code === 4003) {
+            sessionInvalid = true;
+            stopStreaming(false);
+            setStatus("error", "Session Reset");
+            startBtn.disabled = true;
+            showNotice(
+              "QR code was refreshed on your PC. Scan the new QR code to reconnect.",
+              "error"
+            );
+            return;
+          }
+          setStatus("", "Reconnecting...");
+          setTimeout(connectControlSocket, 2000);
+        };
+
+        controlWs.onerror = () => {};
+      }
+
+      function sendControl(payload) {
+        if (controlWs && controlWs.readyState === WebSocket.OPEN) {
+          controlWs.send(JSON.stringify(payload));
+        }
+      }
+
+      async function requestWakeLock() {
+        try {
+          if ("wakeLock" in navigator) {
+            wakeLock = await navigator.wakeLock.request("screen");
+          }
+        } catch (_) {}
+      }
+
+      function releaseWakeLock() {
+        if (wakeLock) {
+          wakeLock.release().catch(() => {});
+          wakeLock = null;
+        }
+      }
+
+      function getCaptureConstraints(mode = "hd60") {
+        if (batterySaver) {
+          return {
+            audio: false,
+            video: {
+              facingMode: { ideal: facingMode },
+              width: { ideal: 640 },
+              height: { ideal: 480 },
+              frameRate: { ideal: 15, max: 15 },
+            },
+          };
+        }
+        if (mode === "hd60") {
+          return {
+            audio: false,
+            video: {
+              facingMode: { ideal: facingMode },
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+              frameRate: { min: 50, ideal: 60 },
+            },
+          };
+        }
+        if (mode === "any60") {
+          return {
+            audio: false,
+            video: {
+              facingMode: { ideal: facingMode },
+              frameRate: { min: 50, ideal: 60 },
+            },
+          };
+        }
+        return {
+          audio: false,
+          video: {
+            facingMode: { ideal: facingMode },
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+            frameRate: { ideal: 60 },
+          },
+        };
+      }
+
+      async function acquireCameraStream() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error(
+            "Camera access requires HTTPS. Open the HTTPS link from your PC and accept the local security prompt."
+          );
+        }
+        let stream = null;
+        const attempts = batterySaver ? ["eco"] : ["hd60", "any60", "fallback"];
+        let lastErr = null;
+        for (const mode of attempts) {
+          try {
+            stream = await navigator.mediaDevices.getUserMedia(getCaptureConstraints(mode));
+            break;
+          } catch (err) {
+            lastErr = err;
+            if (!err || (err.name !== "OverconstrainedError" && err.name !== "ConstraintNotSatisfiedError")) {
+              throw err;
+            }
+          }
+        }
+        if (!stream) {
+          throw lastErr || new Error("Could not start phone camera.");
+        }
+        const track = stream.getVideoTracks()[0];
+        if (!track) {
+          throw new Error("No camera was detected on this device.");
+        }
+        const caps = typeof track.getCapabilities === "function" ? track.getCapabilities() : {};
+        torchSupported = Boolean(caps && caps.torch);
+        if (!torchSupported) {
+          torchEnabled = false;
+        }
+        return stream;
+      }
+
+      async function applyTorch(enabled) {
+        if (!localStream) return;
+        const track = localStream.getVideoTracks()[0];
+        if (!track || !torchSupported) return;
+        try {
+          await track.applyConstraints({ advanced: [{ torch: enabled }] });
+        } catch (_) {
+          torchEnabled = false;
+          showNotice("Flashlight control is blocked by this browser.", "info");
+        }
+      }
+
+      function waitForIceGathering(peerConn, timeoutMs = 1500) {
+        if (peerConn.iceGatheringState === "complete") return Promise.resolve();
+        return new Promise((resolve) => {
+          let settled = false;
+          const finish = () => {
+            if (!settled) {
+              settled = true;
+              clearTimeout(timer);
+              peerConn.removeEventListener("icegatheringstatechange", onChange);
+              resolve();
+            }
+          };
+          const onChange = () => {
+            if (peerConn.iceGatheringState === "complete") finish();
+          };
+          const timer = setTimeout(finish, timeoutMs);
+          peerConn.addEventListener("icegatheringstatechange", onChange);
+        });
+      }
+
+      async function startWebRTC(stream) {
+        if (typeof RTCPeerConnection === "undefined") {
+          throw new Error("WebRTC unsupported");
+        }
+        const statusRes = await fetch(`/api/status?token=${encodeURIComponent(token)}`);
+        if (!statusRes.ok) throw new Error("Status check failed");
+        const statusData = await statusRes.json();
+        if (!statusData.webrtc_enabled) throw new Error("WebRTC disabled");
+
+        const peer = new RTCPeerConnection({ iceServers: [] });
+        pc = peer;
+        for (const track of stream.getVideoTracks()) peer.addTrack(track, stream);
+
+        const connectedPromise = new Promise((resolve, reject) => {
+          const timeout = setTimeout(() => reject(new Error("WebRTC timeout")), 4500);
+          const check = () => {
+            const st = peer.connectionState || peer.iceConnectionState;
+            if (st === "connected" || st === "completed") {
+              clearTimeout(timeout);
+              resolve();
+            } else if (st === "failed" || st === "closed") {
+              clearTimeout(timeout);
+              reject(new Error("WebRTC failed"));
+            }
+          };
+          peer.addEventListener("connectionstatechange", check);
+          peer.addEventListener("iceconnectionstatechange", check);
+        });
+
+        const offer = await peer.createOffer();
+        await peer.setLocalDescription(offer);
+        await waitForIceGathering(peer, 1500);
+
+        const resp = await fetch(`/api/webrtc/offer?token=${encodeURIComponent(token)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sdp: peer.localDescription.sdp, type: peer.localDescription.type }),
+        });
+        if (!resp.ok) throw new Error("Signaling error");
+        await peer.setRemoteDescription(new RTCSessionDescription(await resp.json()));
+        await connectedPromise;
+
+        activeTransport = "webrtc";
+        streamBadge.textContent = batterySaver ? "Live • WebRTC (Eco)" : "Live • WebRTC";
+        streamBadge.classList.add("visible");
+        setStatus("connected", "Connected • Live");
+
+        peer.addEventListener("connectionstatechange", () => {
+          if (isStreaming && activeTransport === "webrtc" && peer.connectionState === "failed") {
+            cleanupTransport();
+            startWebSocketStreaming();
+          }
+        });
+      }
+
+      function startWebSocketStreaming() {
+        cleanupTransport();
+        const proto = location.protocol === "https:" ? "wss:" : "ws:";
+        const url = `${proto}//${location.host}/ws/video?token=${encodeURIComponent(token)}`;
+        videoWs = new WebSocket(url);
+        videoWs.binaryType = "arraybuffer";
+
+        let inFlight = 0;
+        let encodeSeq = 0;
+        let lastSentSeq = 0;
+        let lastSentMs = 0;
+        let sentCount = 0;
+        let fpsWindowStart = performance.now();
+
+        videoWs.onopen = () => {
+          activeTransport = "websocket";
+          streamBadge.textContent = batterySaver ? "Live • Wi-Fi (Eco)" : "Live • Wi-Fi";
+          streamBadge.classList.add("visible");
+          setStatus("connected", "Connected • Live");
+
+          const scheduleNext = () => {
+            if (!isStreaming || !videoWs || videoWs.readyState !== WebSocket.OPEN) return;
+            if (typeof previewEl.requestVideoFrameCallback === "function") {
+              wsFrameTimer = previewEl.requestVideoFrameCallback(onVideoFrame);
+            } else {
+              wsFrameTimer = requestAnimationFrame(onVideoFrame);
+            }
+          };
+
+          const onVideoFrame = (now) => {
+            if (!isStreaming || !videoWs || videoWs.readyState !== WebSocket.OPEN) return;
+            const minGapMs = batterySaver ? 65 : 0;
+            const vw = previewEl.videoWidth;
+            const vh = previewEl.videoHeight;
+
+            if (
+              inFlight < 2 &&
+              vw > 0 &&
+              vh > 0 &&
+              now - lastSentMs >= minGapMs &&
+              videoWs.bufferedAmount < 786432
+            ) {
+              inFlight += 1;
+              const mySeq = ++encodeSeq;
+              lastSentMs = now;
+              const maxW = batterySaver ? 640 : 800;
+              const scale = vw > maxW ? maxW / vw : 1;
+              const cw = Math.round(vw * scale);
+              const ch = Math.round(vh * scale);
+              if (hiddenCanvas.width !== cw || hiddenCanvas.height !== ch) {
+                hiddenCanvas.width = cw;
+                hiddenCanvas.height = ch;
+              }
+              hiddenCtx.drawImage(previewEl, 0, 0, cw, ch);
+              const quality = batterySaver ? 0.62 : 0.68;
+              hiddenCanvas.toBlob(
+                (blob) => {
+                  inFlight = Math.max(0, inFlight - 1);
+                  if (blob && mySeq > lastSentSeq && videoWs && videoWs.readyState === WebSocket.OPEN) {
+                    lastSentSeq = mySeq;
+                    videoWs.send(blob);
+                    sentCount += 1;
+                    const tNow = performance.now();
+                    if (tNow - fpsWindowStart >= 1000) {
+                      const fps = Math.round((sentCount * 1000) / (tNow - fpsWindowStart));
+                      streamBadge.textContent = batterySaver
+                        ? `Live • Wi-Fi ${fps} FPS (Eco)`
+                        : `Live • Wi-Fi ${fps} FPS`;
+                      sentCount = 0;
+                      fpsWindowStart = tNow;
+                    }
+                  }
+                },
+                "image/jpeg",
+                quality
+              );
+            }
+            scheduleNext();
+          };
+          scheduleNext();
+        };
+
+        videoWs.onclose = () => {
+          if (isStreaming && activeTransport === "websocket") {
+            cleanupFrameLoop();
+            setTimeout(() => {
+              if (isStreaming) startWebSocketStreaming();
+            }, 1500);
+          }
+        };
+      }
+
+      function cleanupFrameLoop() {
+        if (wsFrameTimer !== null) {
+          if (typeof previewEl.cancelVideoFrameCallback === "function") {
+            try { previewEl.cancelVideoFrameCallback(wsFrameTimer); } catch (_) {}
+          }
+          cancelAnimationFrame(wsFrameTimer);
+          clearTimeout(wsFrameTimer);
+          wsFrameTimer = null;
+        }
+      }
+
+      function cleanupTransport() {
+        cleanupFrameLoop();
+        if (pc) {
+          try { pc.close(); } catch (_) {}
+          pc = null;
+        }
+        if (videoWs) {
+          try { videoWs.close(); } catch (_) {}
+          videoWs = null;
+        }
+        activeTransport = "";
+      }
+
+      async function startStreaming() {
+        showNotice("");
+        startBtn.disabled = true;
+        startBtnText.textContent = "Starting...";
+
+        try {
+          localStream = await acquireCameraStream();
+          previewEl.srcObject = localStream;
+          await previewEl.play().catch(() => {});
+          placeholderEl.classList.add("hidden");
+          isStreaming = true;
+          await requestWakeLock();
+          sendControl({ type: "camera_started", facingMode, batterySaver });
+
+          try {
+            await startWebRTC(localStream);
+          } catch (_) {
+            if (pc) {
+              try { pc.close(); } catch (_) {}
+              pc = null;
+            }
+            startWebSocketStreaming();
+          }
+
+          if (batterySaver) scheduleDimOverlay();
+        } catch (err) {
+          stopStreaming(false);
+          let friendly = err && err.message ? err.message : "Could not access your phone camera.";
+          if (err && (err.name === "NotAllowedError" || err.name === "PermissionDeniedError")) {
+            friendly = "Camera permission denied. Allow Camera in browser settings and try again.";
+          } else if (err && err.name === "NotFoundError") {
+            friendly = "No camera found on this device.";
+          }
+          showNotice(friendly, "error");
+        } finally {
+          startBtn.disabled = false;
+          updateControlUI();
+        }
+      }
+
+      function stopStreaming(notify = true) {
+        isStreaming = false;
+        torchEnabled = false;
+        clearTimeout(dimRestoreTimer);
+        batteryDim.classList.remove("visible");
+        cleanupTransport();
+        releaseWakeLock();
+
+        if (localStream) {
+          for (const track of localStream.getTracks()) track.stop();
+          localStream = null;
+        }
+
+        previewEl.srcObject = null;
+        placeholderEl.classList.remove("hidden");
+        streamBadge.classList.remove("visible");
+
+        if (notify) sendControl({ type: "camera_stopped" });
+        if (!sessionInvalid && controlWs && controlWs.readyState === WebSocket.OPEN) {
+          setStatus("connected", "Connected to PC");
+        }
+        updateControlUI();
+      }
+
+      async function switchCamera() {
+        facingMode = facingMode === "user" ? "environment" : "user";
+        torchEnabled = false;
+        updateControlUI();
+        if (!isStreaming) return;
+
+        try {
+          const newStream = await acquireCameraStream();
+          const newTrack = newStream.getVideoTracks()[0];
+          const oldStream = localStream;
+
+          if (pc && activeTransport === "webrtc") {
+            const sender = pc.getSenders().find((s) => s.track && s.track.kind === "video");
+            if (sender) await sender.replaceTrack(newTrack);
+          }
+
+          localStream = newStream;
+          previewEl.srcObject = newStream;
+          await previewEl.play().catch(() => {});
+          if (oldStream) {
+            for (const track of oldStream.getTracks()) track.stop();
+          }
+          sendControl({ type: "camera_updated", facingMode, batterySaver });
+          updateControlUI();
+        } catch (_) {
+          showNotice("Could not switch cameras on this device.", "info");
+        }
+      }
+
+      function scheduleDimOverlay() {
+        clearTimeout(dimRestoreTimer);
+        if (batterySaver && isStreaming) {
+          batteryDim.classList.add("visible");
+        } else {
+          batteryDim.classList.remove("visible");
+        }
+      }
+
+      async function toggleBatterySaver() {
+        batterySaver = !batterySaver;
+        updateControlUI();
+        sendControl({ type: "battery_saver", enabled: batterySaver });
+        if (!isStreaming) return;
+
+        if (localStream) {
+          const track = localStream.getVideoTracks()[0];
+          if (track && typeof track.applyConstraints === "function") {
+            const c = getCaptureConstraints(batterySaver ? "eco" : "fallback").video;
+            track.applyConstraints({ width: c.width, height: c.height, frameRate: c.frameRate }).catch(() => {});
+          }
+        }
+        scheduleDimOverlay();
+      }
+
+      startBtn.addEventListener("click", () => (isStreaming ? stopStreaming(true) : startStreaming()));
+      flipCamBtn.addEventListener("click", switchCamera);
+
+      fitToggleBtn.addEventListener("click", () => {
+        actualFit = !actualFit;
+        updateControlUI();
+      });
+
+      torchBtn.addEventListener("click", async () => {
+        if (!isStreaming) {
+          showNotice("Start the camera first to use the flashlight.", "info");
+          return;
+        }
+        if (!torchSupported) {
+          showNotice(
+            facingMode === "user"
+              ? "Flashlight is only available on the Back camera."
+              : "This browser does not allow flashlight control.",
+            "info"
+          );
+          return;
+        }
+        torchEnabled = !torchEnabled;
+        await applyTorch(torchEnabled);
+        updateControlUI();
+      });
+
+      batteryBtn.addEventListener("click", toggleBatterySaver);
+
+      batteryDim.addEventListener("click", () => {
+        batteryDim.classList.remove("visible");
+        clearTimeout(dimRestoreTimer);
+        if (batterySaver && isStreaming) {
+          dimRestoreTimer = setTimeout(() => {
+            if (batterySaver && isStreaming) batteryDim.classList.add("visible");
+          }, 4500);
+        }
+      });
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && isStreaming) requestWakeLock();
+      });
+
+      window.addEventListener("beforeunload", () => stopStreaming(true));
+
+      updateControlUI();
+      if (!token) {
+        sessionInvalid = true;
+        startBtn.disabled = true;
+        setStatus("error", "Missing Token");
+        showNotice("No pairing token found. Please scan the QR code shown on your PC.", "error");
+      } else {
+        connectControlSocket();
+      }
+    })();
+  </script>
+</body>
+</html>

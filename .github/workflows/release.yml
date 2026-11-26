@@ -1,0 +1,92 @@
+name: Build DeskCam Installers
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+      - name: Build DeskCam with PyInstaller
+        run: pyinstaller --noconfirm deskcam.spec
+      - name: Build Windows Setup EXE (Inno Setup)
+        run: |
+          choco install innosetup -y
+          "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss
+      - name: Zip portable Windows build
+        shell: pwsh
+        run: Compress-Archive -Path dist\DeskCam\* -DestinationPath Output\DeskCam-Portable-Windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeskCam-Windows
+          path: Output\*
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+      - name: Build DeskCam for macOS
+        run: |
+          pyinstaller --noconfirm deskcam.spec
+          cd dist && zip -r ../DeskCam-macOS.zip DeskCam
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeskCam-macOS
+          path: DeskCam-macOS.zip
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+      - name: Build DeskCam for Linux
+        run: |
+          pyinstaller --noconfirm deskcam.spec
+          tar -czf DeskCam-Linux.tar.gz -C dist DeskCam
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeskCam-Linux
+          path: DeskCam-Linux.tar.gz
+
+  release:
+    needs: [build-windows, build-macos, build-linux]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/DeskCam-Windows/*
+            artifacts/DeskCam-macOS/*
+            artifacts/DeskCam-Linux/*
