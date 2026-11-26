@@ -1,5 +1,9 @@
 # DeskCam — Wireless Phone Webcam (No Mobile App Needed)
 
+[![CI](https://github.com/akshaatsingh/deskcam/actions/workflows/ci.yml/badge.svg)](https://github.com/akshaatsingh/deskcam/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/akshaatsingh/deskcam)](https://github.com/akshaatsingh/deskcam/releases/latest)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
+
 Turn any **iPhone or Android phone** into a smooth **60 FPS wireless virtual webcam** for Zoom, Google Meet, Microsoft Teams, Discord, and OBS Studio — **with zero mobile app installation** and real-time AI background blur & wallpapers.
 
 ---
@@ -121,6 +125,57 @@ To appear as a selectable webcam inside Zoom, Google Meet, Microsoft Teams, and 
   3. Allow **Camera** access when prompted (or tap the icon left of the URL bar → *Permissions → Camera*).
 - **Page doesn't load on office/campus Wi-Fi:**
   Public or institutional Wi-Fi networks often enable *Client Isolation*, blocking device-to-device traffic. Connect your PC to your phone's **Mobile Hotspot** instead, and allow Python through **Windows Defender Firewall** if asked.
+
+---
+
+## Architecture & Engineering Trade-Offs
+
+```text
+Phone Browser (Safari / Chrome)
+   ├── WebRTC (aiortc) OR 60 FPS Pipelined WebSocket JPEG (wss://<LAN-IP>:8443/?token=...)
+   ▼
+FastAPI + Uvicorn (Local Self-Signed HTTPS via cryptography)
+   ├── FrameBuffer (threading.Condition zero-sleep wakeup)
+   ▼
+VideoProcessor
+   ├── Main frame path: Rotate/Flip + cv2.blendLinear SIMD composite
+   ├── Async background thread: MediaPipe SelfieSegmenter (256px + temporal EMA + edge feather)
+   ▼
+Output Targets
+   ├── Live Preview / Pop-Out Clean Feed (tk.Canvas + OpenCV RGB resize)
+   └── Virtual Camera (pyvirtualcam 1280x720 @ 60 FPS)
+```
+
+### Key Design Decisions
+- **WebRTC with Automatic WebSocket Fallback:** Mobile `getUserMedia()` requires HTTPS, so DeskCam generates a SAN-matched local certificate via `cryptography` on startup. WebRTC (`aiortc`) is preferred when supported, with automatic fallback to pipelined WebSocket JPEG streaming when corporate/OS policies (such as Windows Application Control) block native WebRTC DLLs.
+- **Asynchronous Segmentation vs. Inline Inference:** Running MediaPipe synchronously on every frame capped blur/wallpaper output at ~21–30 FPS. Decoupling segmentation onto a background thread at `256px` while compositing at full frame rate via `cv2.blendLinear` keeps the main pipeline above **90+ FPS**.
+- **`tk.Canvas` RGB Rendering vs. `CTkImage` RGBA:** Replacing per-frame PIL RGBA `putalpha` + `CTkImage` updates (`24.41 ms/frame`) with OpenCV resize + `ImageTk.PhotoImage` on `tk.Canvas` reduced desktop UI render time to **`3.67 ms/frame`**.
+
+### Measured Local Performance (`960×540` input → `1280×720` output, CPU)
+
+| Pipeline Stage | Frame Time | Throughput |
+|---|---|---|
+| `VideoProcessor` — Normal | `7.03 ms` | **142.2 FPS** |
+| `VideoProcessor` — Blur | `10.97 ms` | **91.1 FPS** |
+| `VideoProcessor` — Wallpaper | `8.54 ms` | **117.1 FPS** |
+| Desktop `tk.Canvas` Preview Render | `3.67 ms` | **272.4 FPS** |
+
+---
+
+## Automated Tests
+
+```bash
+pip install -r requirements.txt -r requirements-dev.txt
+pytest -v
+```
+
+---
+
+## Limitations & Next Steps
+
+- **Same Local Network Required:** Streams directly over LAN Wi-Fi / Mobile Hotspot without a cloud relay; institutional Wi-Fi with AP Client Isolation requires a phone hotspot.
+- **Windows Smart App Control:** Blocks unsigned third-party `.pyd` binaries (`aiortc` / `pyvirtualcam`) on locked-down Windows 11 machines—handled via automatic WebSocket fallback and **Pop Out Clean Feed** + OBS Studio's signed Virtual Camera.
+- **Next Steps:** Add GPU/DirectML execution provider option for MediaPipe and optional audio mic routing.
 
 ---
 
