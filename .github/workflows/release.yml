@@ -24,12 +24,15 @@ jobs:
       - name: Build DeskCam with PyInstaller
         run: pyinstaller --noconfirm deskcam.spec
       - name: Build Windows Setup EXE (Inno Setup)
+        shell: pwsh
         run: |
-          choco install innosetup -y
-          "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss
+          New-Item -ItemType Directory -Force -Path Output | Out-Null
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc installer.iss
       - name: Zip portable Windows build
         shell: pwsh
-        run: Compress-Archive -Path dist\DeskCam\* -DestinationPath Output\DeskCam-Portable-Windows.zip
+        run: Compress-Archive -Path dist\DeskCam\* -DestinationPath Output\DeskCam-Portable-Windows.zip -Force
       - uses: actions/upload-artifact@v4
         with:
           name: DeskCam-Windows
